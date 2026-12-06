@@ -111,7 +111,15 @@ export function usePalmReader(enabled = true): {
   useEffect(() => {
     let stream: MediaStream | null = null;
     if (!enabled || !protectionKey || !navigator.mediaDevices?.getUserMedia) return;
-    void navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 640 } }, audio: false })
+    void navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1080 },
+        height: { ideal: 1920 },
+        aspectRatio: { ideal: 9 / 16 }
+      },
+      audio: false
+    })
       .then(async (s) => {
         stream = s;
         streamRef.current = s;

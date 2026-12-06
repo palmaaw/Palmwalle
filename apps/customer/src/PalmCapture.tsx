@@ -54,6 +54,7 @@ interface Props {
   subtitle?: string;
   onComplete(result: CaptureResult): void;
   onCancel(): void;
+  onUseDemo?(): void;
 }
 
 const HINT_COPY: Record<QualityHint, string> = {
@@ -91,7 +92,7 @@ const POSE_TRANSFORMS = [
 
 type Status = 'starting' | 'error' | 'no-palm' | 'adjust' | 'ready' | 'captured';
 
-export function PalmCapture({ mode, hand = 'right', demoSlug, required, title, subtitle, onComplete, onCancel }: Props): JSX.Element {
+export function PalmCapture({ mode, hand = 'right', demoSlug, required, title, subtitle, onComplete, onCancel, onUseDemo }: Props): JSX.Element {
   const videoRef = useRef<HTMLVideoElement>(null);
   const workRef = useRef<HTMLCanvasElement>(null);
   const previewRef = useRef<HTMLCanvasElement>(null);
@@ -130,7 +131,15 @@ export function PalmCapture({ mode, hand = 'right', demoSlug, required, title, s
       }
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
+          // Prefer the front camera so people can see their hand while enrolling.
+          // Portrait constraints are ideals: devices can choose their best camera mode.
+          video: {
+            facingMode: { ideal: 'user' },
+            width: { ideal: 1080 },
+            height: { ideal: 1920 },
+            aspectRatio: { ideal: 9 / 16 },
+            frameRate: { ideal: 30 }
+          },
           audio: false
         });
         if (cancelled) {
@@ -322,7 +331,11 @@ export function PalmCapture({ mode, hand = 'right', demoSlug, required, title, s
       </div>
 
       {error ? (
-        <div className="callout warn"><span>{error}</span><button className="ghost" onClick={() => { setError(null); setStatus('no-palm'); }}>Retake enrollment</button></div>
+        <div className="callout warn">
+          <span>{error}</span>
+          {mode === 'camera' && onUseDemo ? <button className="ghost" onClick={onUseDemo}>Use demo palm</button> : null}
+          <button className="ghost" onClick={onCancel}>Back to setup</button>
+        </div>
       ) : status === 'starting' ? (
         <div className="muted center">Starting {mode === 'camera' ? 'camera' : 'demo palm'}…</div>
       ) : (

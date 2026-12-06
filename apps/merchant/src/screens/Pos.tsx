@@ -27,14 +27,25 @@ export function Pos(): JSX.Element {
 
   const reload = useCallback(async () => {
     try {
-      const [w, t] = await Promise.all([api.wallet(), api.transactions(undefined, 8)]);
+      const [w, firstPage] = await Promise.all([api.wallet(), api.transactions(undefined, 100)]);
       setWallet(w.wallet);
-      setRecent(t.items);
-      setToday(
-        t.items
-          .filter((x) => x.type === 'payment' && x.status === 'completed' && sameDay(x.createdAt))
-          .reduce((s, x) => s + (x.signedAmountPiasters ?? x.amountPiasters ?? 0), 0)
-      );
+      setRecent(firstPage.items.slice(0, 8));
+
+      // History is newest-first. Walk pages until we reach an older local day
+      // so the displayed takings include every sale, not just the latest eight.
+      let page = firstPage;
+      let total = 0;
+      while (true) {
+        for (const txn of page.items) {
+          if (sameDay(txn.createdAt) && txn.type === 'payment' && txn.status === 'completed') {
+            total += Math.abs(txn.signedAmountPiasters ?? txn.amountPiasters ?? 0);
+          }
+        }
+        const last = page.items.at(-1);
+        if (!page.nextCursor || !last || !sameDay(last.createdAt)) break;
+        page = await api.transactions(page.nextCursor, 100);
+      }
+      setToday(total);
     } catch {
       /* keep last-known */
     }
@@ -239,10 +250,14 @@ function ChargeFlow({ onClose, onDone }: { onClose(): void; onDone(): void }): J
             </p>
             {!scanning ? (
               <>
-                <button className="primary big" disabled={!reader || !reader.cameraReady} onClick={() => void scan()}>
+                <button className="primary big" disabled={!reader || (!reader.cameraReady && !demoSlug)} onClick={() => void scan()}>
                   🖐 Scan palm
                 </button>
-                <p className="muted center small">The till never sees names — the server identifies the palm itself.</p>
+                <p className="muted center small">
+                  {demoSlug && !reader?.cameraReady
+                    ? 'Demo reader ready — scan the selected demo palm.'
+                    : 'The till never sees names — the server identifies the palm itself.'}
+                </p>
                 <div className="demo-reader" aria-label="Investor demo reader">
                   <span className="muted small">Demo reader (for seeded accounts)</span>
                   {(['aya', 'omar', 'nour'] as const).map((slug) => <button key={slug} className={demoSlug === slug ? 'selected' : ''} onClick={() => setDemoSlug(slug)}>{slug === 'aya' ? 'Aya' : slug === 'omar' ? 'Omar' : 'Nour'}</button>)}

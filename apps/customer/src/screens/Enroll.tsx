@@ -79,6 +79,7 @@ function EnrollCapture({ mode, hand }: { mode: CaptureMode; hand: HandSide }): J
   const navigate = useNavigate();
   const { demoSlug, protectionKey } = useSession();
   const [error, setError] = useState<string | null>(null);
+  const [captureMode, setCaptureMode] = useState<CaptureMode>(mode);
 
   async function onComplete(result: CaptureResult): Promise<void> {
     if (!protectionKey) {
@@ -94,7 +95,7 @@ function EnrollCapture({ mode, hand }: { mode: CaptureMode; hand: HandSide }): J
         result.quality,
         built.consistencyScore,
         ENROLL_FRAMES_REQUIRED,
-        mode === 'synthetic' ? 'synthetic' : 'camera'
+        result.mode === 'synthetic' ? 'synthetic' : 'camera'
       );
       localStorage.setItem('palmwallet.hand', hand);
       navigate('/enroll/success', { replace: true });
@@ -114,7 +115,8 @@ function EnrollCapture({ mode, hand }: { mode: CaptureMode; hand: HandSide }): J
         </>
       ) : (
         <PalmCapture
-          mode={mode}
+          key={captureMode}
+          mode={captureMode}
           hand={hand}
           demoSlug={demoSlug}
           required={ENROLL_FRAMES_REQUIRED}
@@ -122,6 +124,10 @@ function EnrollCapture({ mode, hand }: { mode: CaptureMode; hand: HandSide }): J
           subtitle="Follow the pose guide — take each frame with the shutter when your palm locks in"
           onComplete={(r) => void onComplete(r)}
           onCancel={() => navigate('/enroll/intro')}
+          onUseDemo={() => {
+            setError(null);
+            setCaptureMode('synthetic');
+          }}
         />
       )}
     </>
